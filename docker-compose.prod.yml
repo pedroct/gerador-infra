@@ -33,7 +33,9 @@ services:
   api:
     image: "ghcr.io/pedroct/gerador-api:${TAG_API:?defina TAG_API no .env}@${DIGEST_API:?defina DIGEST_API no .env}"
     environment:
-      GERADOR_RENDERS_SIMULTANEOS: "3"
+      # Único valor exercitado sob o teto de memória de 2G. Subir exige medir
+      # antes — não é o default por acaso.
+      GERADOR_RENDERS_SIMULTANEOS: "2"
       GERADOR_RENDER_TIMEOUT_S: "20"
       GERADOR_PAGINAS_MAX: "60"
     networks: [interna]

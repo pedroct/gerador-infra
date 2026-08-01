@@ -3,7 +3,7 @@
 
 	# Teto de corpo na borda, espelhando o limite do FastAPI (SPEC §6.4).
 	request_body {
-		max_size 2MB
+		max_size 2MiB
 	}
 
 	header {
