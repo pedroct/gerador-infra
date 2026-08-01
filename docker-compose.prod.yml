@@ -20,7 +20,13 @@ services:
     depends_on:
       api: { condition: service_healthy }
       web: { condition: service_healthy }
+    # Sem cap_drop/read_only aqui: ele faz bind na porta privilegiada 80/443 e
+    # precisa escrever o certificado do Let's Encrypt em /data. Os outros dois
+    # serviços não têm esses motivos, por isso levam o hardening completo.
     security_opt: [no-new-privileges:true]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 256M }
     logging: *log
     restart: unless-stopped
 
