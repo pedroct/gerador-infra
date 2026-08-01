@@ -1,0 +1,12 @@
+{
+  "folders": [
+    { "name": "api (backend)", "path": "../api" },
+    { "name": "web (portal)", "path": "../web" },
+    { "name": "infra", "path": "." },
+    { "name": "artefatos", "path": "../artefatos" }
+  ],
+  "settings": {
+    "files.exclude": { "**/.venv": true, "**/node_modules": true },
+    "python.defaultInterpreterPath": "../api/.venv/bin/python"
+  }
+}

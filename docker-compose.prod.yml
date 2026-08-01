@@ -1,0 +1,72 @@
+# Produção em unio-oracle (aarch64). Imagens vêm do GHCR, nada é construído aqui.
+# Tags e digests moram no .env — veja .env.example.
+name: gerador
+
+x-log: &log
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  caddy:
+    image: caddy:2.11-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO no .env}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [borda, interna]
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    security_opt: [no-new-privileges:true]
+    logging: *log
+    restart: unless-stopped
+
+  api:
+    image: "ghcr.io/pedroct/gerador-api:${TAG_API:?defina TAG_API no .env}@${DIGEST_API:?defina DIGEST_API no .env}"
+    environment:
+      GERADOR_RENDERS_SIMULTANEOS: "3"
+      GERADOR_RENDER_TIMEOUT_S: "20"
+      GERADOR_PAGINAS_MAX: "60"
+    networks: [interna]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    # WeasyPrint e o ProcessPool precisam de /tmp gravável; o fontconfig também
+    # (XDG_CACHE_HOME aponta para cá no Dockerfile).
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 2G }
+    logging: *log
+    restart: unless-stopped
+
+  web:
+    image: "ghcr.io/pedroct/gerador-portal:${TAG_WEB:?defina TAG_WEB no .env}@${DIGEST_WEB:?defina DIGEST_WEB no .env}"
+    networks: [interna]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    read_only: true
+    # O servidor do Next abre .next/cache mesmo sem ISR; com o rootfs somente leitura
+    # ele precisa desta montagem para não morrer no start.
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /app/.next/cache:size=64m,mode=1777
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+    depends_on:
+      api: { condition: service_healthy }
+    logging: *log
+    restart: unless-stopped
+
+networks:
+  borda: { driver: bridge }
+  interna: { driver: bridge, internal: true }
+
+volumes:
+  caddy_data:
+  caddy_config:

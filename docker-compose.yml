@@ -1,0 +1,41 @@
+# Desenvolvimento local. Runtime é Colima: `colima start` antes, `colima stop` depois.
+# Todos os caminhos ficam sob $HOME — fora dele o Colima monta diretório vazio em silêncio.
+#
+# O Caddy está aqui, e não só em produção, por uma razão específica: o rewrite de
+# /api/* do next.config.ts é congelado no routes-manifest.json durante o build, com
+# destino 127.0.0.1:8000 — que dentro do contêiner do web é ele mesmo. Deixar o Caddy
+# separar /api/* do resto faz o desenvolvimento percorrer o mesmo caminho da produção.
+name: gerador
+
+services:
+  caddy:
+    image: caddy:2.11-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648
+    ports: ["8080:80"]
+    volumes:
+      - ./Caddyfile.dev:/etc/caddy/Caddyfile:ro
+    networks: [interna]
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+    restart: unless-stopped
+
+  api:
+    build: { context: ../api }
+    environment:
+      GERADOR_RENDERS_SIMULTANEOS: "2"
+      GERADOR_RENDER_TIMEOUT_S: "20"
+    # Publicadas só em desenvolvimento, para depurar sem passar pelo Caddy.
+    ports: ["8000:8000"]
+    networks: [interna]
+    restart: unless-stopped
+
+  web:
+    build: { context: ../web }
+    ports: ["3000:3000"]
+    networks: [interna]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+networks:
+  interna: { driver: bridge }

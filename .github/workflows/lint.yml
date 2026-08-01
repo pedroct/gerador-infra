@@ -1,0 +1,34 @@
+name: lint
+on: [push, pull_request]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: yamllint
+        run: pipx run yamllint -d relaxed docker-compose.yml docker-compose.prod.yml .github/workflows/lint.yml
+
+      - name: caddy fmt e validate
+        run: |
+          docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.11-alpine caddy fmt --diff /etc/caddy/Caddyfile
+          docker run --rm -e DOMINIO=exemplo.test -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile
+          docker run --rm -v "$PWD/Caddyfile.dev:/etc/caddy/Caddyfile:ro" \
+            caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile
+
+      # `config` não exige que ../api e ../web existam — só resolve o YAML e as
+      # variáveis. É por isso que o compose de desenvolvimento pode ser validado
+      # aqui, onde os repositórios irmãos não estão.
+      - name: docker compose config
+        env:
+          DOMINIO: exemplo.test
+          TAG_API: "0.0.0"
+          DIGEST_API: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+          TAG_WEB: "0.0.0"
+          DIGEST_WEB: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        run: |
+          docker compose -f docker-compose.yml config -q
+          docker compose -f docker-compose.prod.yml config -q
