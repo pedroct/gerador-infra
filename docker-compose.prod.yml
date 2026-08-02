@@ -1,5 +1,16 @@
-# Produção em unio-oracle (aarch64). Imagens vêm do GHCR, nada é construído aqui.
-# Tags e digests moram no .env — veja .env.example.
+# Produção em unio-oracle (aarch64). Nada de registro: cada repositório de
+# aplicação (gerador-api, gerador-portal) builda a própria imagem NATIVAMENTE em
+# arm64 num runner self-hosted no próprio Oracle e sobe com `docker compose up`
+# local — a imagem fica só no daemon Docker do host, sem ghcr.io, sem push, sem
+# pull. É por isso que não há mais `@sha256:<digest>` aqui: digest é hash do
+# manifesto de um registro, e sem registro não existe manifesto para hashear.
+#
+# O rastreio de qual commit está rodando passa a ser a tag imutável que cada
+# workflow gera além da tag móvel: `sha-<gitsha>` (ex.: gerador-api:sha-abc1234).
+# Ela não é referenciada aqui — para achar a imagem de uma release específica,
+# use `docker images` ou `docker inspect` no host. O compose sempre referencia
+# a tag móvel (TAG_API/TAG_WEB, ambas fixas em "prod"), que cada deploy
+# sobrescreve via `docker build -t <imagem>:prod -t <imagem>:sha-<gitsha>`.
 name: gerador
 
 x-log: &log
@@ -32,7 +43,7 @@ services:
     restart: unless-stopped
 
   api:
-    image: "ghcr.io/pedroct/gerador-api:${TAG_API:?defina TAG_API no .env}@${DIGEST_API:?defina DIGEST_API no .env}"
+    image: "gerador-api:${TAG_API:?defina TAG_API no .env}"
     environment:
       # Único valor exercitado sob o teto de memória de 2G. Subir exige medir
       # antes — não é o default por acaso.
@@ -54,7 +65,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: "ghcr.io/pedroct/gerador-portal:${TAG_WEB:?defina TAG_WEB no .env}@${DIGEST_WEB:?defina DIGEST_WEB no .env}"
+    image: "gerador-portal:${TAG_WEB:?defina TAG_WEB no .env}"
     networks: [interna]
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]

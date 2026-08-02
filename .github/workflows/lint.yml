@@ -22,10 +22,8 @@ jobs:
       # aqui, onde os repositórios irmãos não estão.
       - name: docker compose config
         env:
-          TAG_API: "0.0.0"
-          DIGEST_API: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
-          TAG_WEB: "0.0.0"
-          DIGEST_WEB: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+          TAG_API: "prod"
+          TAG_WEB: "prod"
         run: |
           docker compose -f docker-compose.yml config -q
           docker compose -f docker-compose.prod.yml config -q

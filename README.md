@@ -5,7 +5,7 @@ Orquestração do **Gerador**: os dois serviços da aplicação atrás de um Cad
 | | Onde | Como |
 |---|---|---|
 | Desenvolvimento | `http://localhost:8080` | `docker compose up --build -d`, construindo de `../api` e `../web` |
-| Produção | `https://gerador.pedroct.com.br` (TLS na borda) | `unio-oracle`, imagens do GHCR, `docker-compose.prod.yml`, Caddy em `10.10.10.4:8090` |
+| Produção | `https://gerador.pedroct.com.br` (TLS na borda) | `unio-oracle`, imagens locais construídas pelos runners self-hosted, `docker-compose.prod.yml`, Caddy em `10.10.10.4:8090` |
 
 Este diretório precisa ser **irmão** de `api/` e `web/` no disco — os contextos de
 build do compose de desenvolvimento são `../api` e `../web`.
@@ -57,15 +57,36 @@ um enquadramento same-origin via `src` que viesse a existir no futuro.
 
 ## Produção
 
+Não há `pull`: as imagens não vêm de registro nenhum. Cada repositório de
+aplicação (`gerador-api`, `gerador-portal`) tem seu próprio runner
+self-hosted `[self-hosted, arm64]` rodando no host Oracle. No `release.yml`
+de cada um, depois que o `semantic-release` confirma que houve release, um
+segundo job builda a imagem **nativamente em arm64** (`docker build`, sem
+buildx, sem QEMU) direto no daemon Docker do host, faz o checkout deste
+repositório (`gerador-infra`) para ler o `docker-compose.prod.yml`, escreve
+o `.env` no workspace efêmero do runner e roda:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --force-recreate --no-deps api   # no gerador-api
+docker compose -f docker-compose.prod.yml up -d --force-recreate --no-deps web   # no gerador-portal
+```
+
+Cada workflow recria **só o próprio serviço** — `--no-deps` evita que o
+deploy da api mexa no web e vice-versa. O `name: gerador` fixo no compose é
+o que faz o stack ser reencontrado a cada deploy, mesmo com um workspace de
+runner novo a cada execução. Imagem nunca é referenciada por `:latest` — ver
+`.env.example` para o esquema de tags (`prod` móvel + `sha-<gitsha>`
+imutável para rastreio).
+
+**O primeiro `up -d` da pilha inteira é manual.** Os workflows só recriam
+`api` ou `web` isoladamente; o Caddy (e a primeira subida de tudo, antes de
+qualquer release existir) precisa ser feito à mão, uma vez, no host:
+
 ```bash
 ssh unio-oracle
 cd ~/gerador-infra
-docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
-
-O `.env` (não versionado) traz a tag **e o digest** de cada imagem.
-Imagem nunca é referenciada por `:latest`.
 
 ## Por que o Caddy também está no compose de desenvolvimento
 
