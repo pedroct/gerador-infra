@@ -10,6 +10,15 @@ Orquestração do **Gerador**: os dois serviços da aplicação atrás de um Cad
 Este diretório precisa ser **irmão** de `api/` e `web/` no disco — os contextos de
 build do compose de desenvolvimento são `../api` e `../web`.
 
+> **Este repositório precisa continuar público.** Os workflows de release do
+> `gerador-api` e do `gerador-portal` fazem um checkout cross-repo daqui para ler
+> o `docker-compose.prod.yml`, autenticando com o `GITHUB_TOKEN` **do repositório
+> deles** — que não alcança um repositório privado alheio. Privatizar este repo
+> quebra o deploy dos dois, e a falha aparece como "repository not found" no job
+> de build, longe da causa. Se algum dia for preciso privatizá-lo, troque aquele
+> `token:` por um PAT com leitura nos três repositórios, guardado como segredo em
+> cada um.
+
 ## Desenvolvimento
 
 ```bash
