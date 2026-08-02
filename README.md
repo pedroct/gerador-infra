@@ -5,7 +5,7 @@ Orquestração do **Gerador**: os dois serviços da aplicação atrás de um Cad
 | | Onde | Como |
 |---|---|---|
 | Desenvolvimento | `http://localhost:8080` | `docker compose up --build -d`, construindo de `../api` e `../web` |
-| Produção | `https://gerador.pedroct.com.br` | `unio-oracle`, imagens do GHCR, `docker-compose.prod.yml` |
+| Produção | `https://gerador.pedroct.com.br` (TLS na borda) | `unio-oracle`, imagens do GHCR, `docker-compose.prod.yml`, Caddy em `10.10.10.4:8090` |
 
 Este diretório precisa ser **irmão** de `api/` e `web/` no disco — os contextos de
 build do compose de desenvolvimento são `../api` e `../web`.
@@ -21,36 +21,39 @@ docker compose down && colima stop
 
 ## Pré-requisitos
 
-O Caddyfile de produção assume o desafio ACME HTTP-01 (porta 80, sem
-configuração extra) para emitir o certificado de
-`https://gerador.pedroct.com.br`. Isso só funciona se três camadas
-estiverem de pé ao mesmo tempo, e hoje **nem todas estão**:
+O Oracle não recebe tráfego público — nenhum serviço lá escuta em
+`0.0.0.0`, e as portas 80/443 do host estão fechadas. O caminho até o
+Caddy deste compose é:
 
-- **Security list da VCN da Oracle.** Continua fechada para 80/443 — as
-  duas portas dão *timeout* de fora, não `refused`, o que indica descarte
-  na camada de nuvem, antes de chegar no host.
-- **iptables do host.** Este já foi aberto e persistido: 80 e 443 estão
-  liberados acima da regra `REJECT`, salvos com `netfilter-persistent`.
-  Não é o gargalo atual.
-- **DNS.** O registro de `gerador.pedroct.com.br` está **proxiado pelo
-  Cloudflare**. Com o proxy ligado, o desafio HTTP-01 termina no
-  Cloudflare, não no Caddy deste compose — o certificado não emite como
-  o Caddyfile está escrito hoje.
+```
+Navegador → Cloudflare (proxied, Full Strict)
+          → VPS Hostinger 92.112.178.252:443
+          → Traefik "shared-gateway"  ← termina o TLS com Cloudflare Origin Certificate
+          → túnel WireGuard wg0
+          → host Oracle 10.10.10.4:8090   ← HTTP puro, rede privada
+```
 
-**A estratégia de TLS é uma decisão em aberto**, não um bug deste
-repositório:
+O TLS termina no Traefik da borda, não aqui. `gerador.pedroct.com.br` já
+está coberto pelo certificado wildcard `*.pedroct.com.br` que o Traefik
+usa para os outros serviços do Oracle (`sonar.pedroct.com.br`,
+`sonar-mcp.pedroct.com.br`) — não é preciso emitir nada novo. Por isso o
+Caddy deste repositório só fala HTTP puro na porta 80 do contêiner,
+publicada em `10.10.10.4:8090` no host.
 
-1. Tirar o registro do proxy (deixar em "somente DNS" no Cloudflare) e
-   abrir a security list da VCN. Aí o HTTP-01 funciona exatamente como o
-   Caddyfile já assume, sem mudar nada aqui.
-2. Manter o proxy ligado e trocar para o desafio DNS-01 com um token da
-   API do Cloudflare. Isso exige uma imagem do Caddy com o módulo
-   `dns.providers.cloudflare` (a `caddy:2.11-alpine` oficial não traz) e
-   muda o `Caddyfile` e o `docker-compose.prod.yml` — não é só variável
-   de ambiente.
+Publicar o serviço exige uma mudança **no repositório `gateway`**, não
+aqui: um `router` e um `service` novos em `traefik/dynamic/conf.yml`, no
+molde do `sonarqube-mcp`, apontando para `http://10.10.10.4:8090` e com
+o middleware `sec-headers`. O DNS de `gerador.pedroct.com.br` deve
+apontar para o Hostinger (a VPS que roda o Traefik da borda), *proxied*
+no Cloudflare — não para o Oracle.
 
-Enquanto essa decisão não for tomada, o passo de produção abaixo não
-emite certificado válido.
+Os cabeçalhos de segurança (`Strict-Transport-Security`,
+`X-Content-Type-Options`, `X-Frame-Options` etc.) vêm do middleware
+`sec-headers` do Traefik, não do Caddy. Uma nuance vale registrar:
+`sec-headers` liga `frameDeny: true`, que envia `X-Frame-Options: DENY`.
+Isso não afeta o `<iframe srcdoc>` do painel de pré-visualização — `srcdoc`
+não é uma resposta HTTP, então o cabeçalho não o alcança — mas bloquearia
+um enquadramento same-origin via `src` que viesse a existir no futuro.
 
 ## Produção
 
@@ -61,7 +64,7 @@ docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
 
-O `.env` (não versionado) traz `DOMINIO`, e a tag **e o digest** de cada imagem.
+O `.env` (não versionado) traz a tag **e o digest** de cada imagem.
 Imagem nunca é referenciada por `:latest`.
 
 ## Por que o Caddy também está no compose de desenvolvimento
@@ -69,4 +72,6 @@ Imagem nunca é referenciada por `:latest`.
 O `rewrites()` do `next.config.ts` é gravado no `routes-manifest.json` durante o
 `next build` — o destino `127.0.0.1:8000` fica congelado na imagem, e ali dentro
 aponta para o próprio contêiner do web. Quem separa `/api/*` do resto, nos dois
-ambientes, é o Caddy. O rewrite continua existindo para o `pnpm dev` na máquina.
+ambientes, é o Caddy — o mesmo `Caddyfile`, sem variação entre desenvolvimento e
+produção, agora que o TLS saiu daqui. O rewrite continua existindo para o
+`pnpm dev` na máquina.

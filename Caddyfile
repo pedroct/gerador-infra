@@ -1,4 +1,4 @@
-{$DOMINIO} {
+:80 {
 	encode zstd gzip
 
 	# Teto de corpo na borda, espelhando o limite do FastAPI (SPEC §6.4).
@@ -6,12 +6,8 @@
 		max_size 2MiB
 	}
 
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "no-referrer"
-		-Server
-	}
+	# Sem bloco header aqui: os cabeçalhos de segurança vêm do middleware
+	# sec-headers do Traefik na borda. Não re-adicionar por engano.
 
 	handle /api/* {
 		reverse_proxy api:8000

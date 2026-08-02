@@ -14,9 +14,7 @@ jobs:
         run: |
           docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2.11-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648 caddy fmt --diff /etc/caddy/Caddyfile
-          docker run --rm -e DOMINIO=exemplo.test -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
-            caddy:2.11-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648 caddy validate --config /etc/caddy/Caddyfile
-          docker run --rm -v "$PWD/Caddyfile.dev:/etc/caddy/Caddyfile:ro" \
+          docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2.11-alpine@sha256:5f5c8640aae01df9654968d946d8f1a56c497f1dd5c5cda4cf95ab7c14d58648 caddy validate --config /etc/caddy/Caddyfile
 
       # `config` não exige que ../api e ../web existam — só resolve o YAML e as
@@ -24,7 +22,6 @@ jobs:
       # aqui, onde os repositórios irmãos não estão.
       - name: docker compose config
         env:
-          DOMINIO: exemplo.test
           TAG_API: "0.0.0"
           DIGEST_API: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
           TAG_WEB: "0.0.0"
