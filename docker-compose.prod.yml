@@ -20,6 +20,10 @@ services:
     # 10.10.10.4:8090 precisa para funcionar. O TLS não é problema deste
     # serviço: quem termina TLS é o Traefik "shared-gateway" na VPS Hostinger,
     # que fala HTTP puro com este Caddy através do túnel WireGuard.
+    # Diferente de api/web, este serviço não leva cap_drop: [ALL] nem
+    # read_only: true: o Caddy ainda faz bind da porta 80 dentro do
+    # contêiner (só o mapeamento no host mudou para 10.10.10.4:8090), e
+    # bind de porta < 1024 exige uma capability que o ALL removeria.
     security_opt: [no-new-privileges:true]
     deploy:
       resources:

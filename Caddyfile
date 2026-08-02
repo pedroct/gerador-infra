@@ -6,8 +6,12 @@
 		max_size 2MiB
 	}
 
-	# Sem bloco header aqui: os cabeçalhos de segurança vêm do middleware
-	# sec-headers do Traefik na borda. Não re-adicionar por engano.
+	# Os cabeçalhos de segurança (HSTS, X-Frame-Options etc.) vêm do
+	# middleware sec-headers do Traefik na borda — não re-adicionar aqui.
+	# Este bloco existe só para suprimir o fingerprint do servidor.
+	header {
+		-Server
+	}
 
 	handle /api/* {
 		reverse_proxy api:8000
